@@ -5,6 +5,7 @@ masking the bits that change when code moves (branch displacements, address-size
 immediates, small-data offsets), and searching the target for the same window.  The
 window grows until it matches exactly once.
 """
+
 import struct
 
 from anchors import mask
@@ -21,15 +22,15 @@ class Relocator:
         out = []
         for o, a, s, i in d.secs:
             if i < 7:
-                w = struct.unpack('>%dI' % (s // 4), d.data[o:o + s])
-                out.append((a, b''.join(struct.pack('>I', mask(x)) for x in w)))
+                w = struct.unpack(">%dI" % (s // 4), d.data[o : o + s])
+                out.append((a, b"".join(struct.pack(">I", mask(x)) for x in w)))
         return out
 
     def _window(self, addr, before, after):
         for a, blob in self.rt:
             if a <= addr - 4 * before and addr + 4 * after < a + len(blob):
                 i = (addr - a) // 4
-                return blob[(i - before) * 4:(i + after) * 4]
+                return blob[(i - before) * 4 : (i + after) * 4]
         return None
 
     def _search(self, pat):
@@ -52,12 +53,12 @@ class Relocator:
                 hits = self._search(pat)
                 if len(hits) == 1:
                     return hits[0] + 4 * before
-        raise SystemExit('no unique match for 0x%08X in %s' % (addr, self.tgt.path))
+        raise SystemExit("no unique match for 0x%08X in %s" % (addr, self.tgt.path))
 
     def same_insn(self, ref_addr, tgt_addr):
         """The instruction at the two addresses agrees once relocatable bits are masked."""
         a, b = self.ref.read(ref_addr, 4), self.tgt.read(tgt_addr, 4)
-        return a is not None and b is not None and mask(struct.unpack('>I', a)[0]) == mask(struct.unpack('>I', b)[0])
+        return a is not None and b is not None and mask(struct.unpack(">I", a)[0]) == mask(struct.unpack(">I", b)[0])
 
     def _bounded(self, addr, lo, hi, ctx=3):
         """Search for `addr`'s instruction and its `ctx` neighbours either side, between two target addresses."""
@@ -77,6 +78,7 @@ class Relocator:
         neighbours' placements.  Whatever is left is returned unplaced (absent from the dict)
         and listed by the caller: it is either missing from the target, or needs a person."""
         import bisect
+
         addrs = sorted(addrs)
         raw = {}
         for a in addrs:
@@ -91,7 +93,7 @@ class Relocator:
         trusted = {}
         for i, a in enumerate(keys):
             d = raw[a] - a
-            near = [raw[k] - k for k in keys[max(0, i - 2):i] + keys[i + 1:i + 3]]
+            near = [raw[k] - k for k in keys[max(0, i - 2) : i] + keys[i + 1 : i + 3]]
             if d in near:
                 trusted[a] = raw[a]
         found = dict(trusted)
@@ -112,7 +114,7 @@ class Relocator:
     @staticmethod
     def _w(d, a):
         b = d.read(a, 4)
-        return struct.unpack('>I', b)[0] if b else 0
+        return struct.unpack(">I", b)[0] if b else 0
 
     def _check_shape(self, d, a):
         """(branch word, compare word, defining word) when `a` is a conditional branch right after

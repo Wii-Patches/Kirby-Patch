@@ -15,14 +15,19 @@ The routines hold no variables of their own: the GameCube hooks keep their small
 state in zeroed padding inside the game's own first text section (STATE in
 src/gen_gc.py).
 """
+
 CAVE_BASE = 0x80001820
 CAVE_LIMIT = 0x80003000
 
-CC_BASE = 0x80001820          # Classic Controller engine trampolines
+CC_BASE = 0x80001820  # Classic Controller engine trampolines
 CC_END = 0x80002200
-GC_BASE = 0x80002200          # GameCube controller hook trampolines
+GC_BASE = 0x80002200  # GameCube controller hook trampolines
 GC_END = 0x80003000
 
-WINDOWS = {'cc_ba': (CC_BASE, CC_END), 'cc_yb': (CC_BASE, CC_END),
-           'gc_ba': (GC_BASE, GC_END), 'gc_yb': (GC_BASE, GC_END),
-           'meta': (0, 0)}
+WINDOWS = {
+    "cc_ba": (CC_BASE, CC_END),
+    "cc_yb": (CC_BASE, CC_END),
+    "gc_ba": (GC_BASE, GC_END),
+    "gc_yb": (GC_BASE, GC_END),
+    "meta": (0, 0),
+}

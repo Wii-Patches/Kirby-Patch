@@ -9,6 +9,7 @@ only after the game is running and does not.
 The retail bytes the writes replace are not stored here: the feature carries a
 SHA-1 of them instead, which the patcher checks before it patches.
 """
+
 import hashlib
 import os
 import re
@@ -20,13 +21,19 @@ sys.path.insert(0, HERE)
 from ops import Feature, Patch
 
 USA_DOL = None
-ALL_DOLS = {}           # set by gen_prebuilt: every release's retail main.dol, by disc id
-XML = {'SUKE01': 'kirby-metaknight-usa.xml', 'SUKP01': 'kirby-metaknight-eur_v1.1.xml', 'SUKJ01': 'kirby-metaknight-jpn.xml'}
+ALL_DOLS = {}  # set by gen_prebuilt: every release's retail main.dol, by disc id
+XML = {
+    "SUKE01": "kirby-metaknight-usa.xml",
+    "SUKP01": "kirby-metaknight-eur_v1.1.xml",
+    "SUKJ01": "kirby-metaknight-jpn.xml",
+}
 
 
 def published(region):
-    text = open(os.path.join(HERE, 'metaknight', XML[region])).read()
-    return [(int(a, 16), bytes.fromhex(v)) for a, v in re.findall(r'offset="(0x[0-9A-Fa-f]+)" value="([0-9A-Fa-f]+)"', text)]
+    text = open(os.path.join(HERE, "metaknight", XML[region])).read()
+    return [
+        (int(a, 16), bytes.fromhex(v)) for a, v in re.findall(r'offset="(0x[0-9A-Fa-f]+)" value="([0-9A-Fa-f]+)"', text)
+    ]
 
 
 # Korea has no published list.  Its code is the other releases' code moved (and, in a few
@@ -40,11 +47,12 @@ def published(region):
 #               Japan builds have a different one, which Korea does not contain
 #   0x80176474, 0x80668898   in two of the three lists, with the same instruction in Korea
 KOR_DROP = {0x80658754}
-SOURCES = (('SUKE01', 'USA'), ('SUKP01', 'EUR'), ('SUKJ01', 'JPN'))
+SOURCES = (("SUKE01", "USA"), ("SUKP01", "EUR"), ("SUKJ01", "JPN"))
 
 
 def carried_over(region, dol):
     from reloc import Relocator
+
     votes = {}
     for rid, _name in SOURCES:
         ref = ALL_DOLS[rid]
@@ -57,19 +65,19 @@ def carried_over(region, dol):
         if t in KOR_DROP:
             continue
         vals = votes[t]
-        out.append((t, max(vals, key=lambda v: (vals.count(v), -vals.index(v)))))     # majority, USA first on a tie
+        out.append((t, max(vals, key=lambda v: (vals.count(v), -vals.index(v)))))  # majority, USA first on a tie
     return out
 
 
 def build(region, dol):
-    writes = carried_over(region, dol) if region == 'SUKK01' else published(region)
-    if region == 'SUKK01':
-        assert len(writes) == 1392, 'expected 1392 Korean sites, got %d' % len(writes)
+    writes = carried_over(region, dol) if region == "SUKK01" else published(region)
+    if region == "SUKK01":
+        assert len(writes) == 1392, "expected 1392 Korean sites, got %d" % len(writes)
     sha = hashlib.sha1()
     ops = []
     for addr, new in writes:
         cur = dol.read(addr, len(new))
-        assert cur is not None, 'metaknight site 0x%08X is not in %s' % (addr, region)
+        assert cur is not None, "metaknight site 0x%08X is not in %s" % (addr, region)
         sha.update(cur)
-        ops.append(Patch(addr, new, b''))
-    return Feature('meta', 'Metafortress bypass', region, ops, static_only=True, orig_sha1=sha.hexdigest())
+        ops.append(Patch(addr, new, b""))
+    return Feature("meta", "Metafortress bypass", region, ops, static_only=True, orig_sha1=sha.hexdigest())

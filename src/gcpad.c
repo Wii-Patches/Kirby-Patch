@@ -19,21 +19,21 @@ typedef signed short s16;
 typedef unsigned char u8;
 typedef signed char s8;
 
-#define R32(a) (*(volatile u32 *)(a))
-#define SI_OUT(n)  (0xCD006400u + 12u * (n))
-#define SI_INH(n)  (0xCD006404u + 12u * (n))
-#define SI_INL(n)  (0xCD006408u + 12u * (n))
-#define SI_POLL    (0xCD006430u)
-#define SI_COMCSR  (0xCD006434u)
-#define SI_SR      (0xCD006438u)
+#define R32(a)    (*(volatile u32 *)(a))
+#define SI_OUT(n) (0xCD006400u + 12u * (n))
+#define SI_INH(n) (0xCD006404u + 12u * (n))
+#define SI_INL(n) (0xCD006408u + 12u * (n))
+#define SI_POLL   (0xCD006430u)
+#define SI_COMCSR (0xCD006434u)
+#define SI_SR     (0xCD006438u)
 
 struct st {
-    u32 poll_tb;        /* last time gc_poll did its work */
-    u32 busy_tb;        /* when si:: was first seen busy (0 = idle) */
-    u32 probe_tb[4];    /* last SIGetType per port */
-    u32 prev_btn[4];    /* the Classic Controller buttons of the previous frame's sample */
-    u8 norep[4];        /* consecutive polls with NOREP latched on the port */
-    u8 ours[4];         /* the last KPAD sample on this channel was ours */
+    u32 poll_tb;     /* last time gc_poll did its work */
+    u32 busy_tb;     /* when si:: was first seen busy (0 = idle) */
+    u32 probe_tb[4]; /* last SIGetType per port */
+    u32 prev_btn[4]; /* the Classic Controller buttons of the previous frame's sample */
+    u8 norep[4];     /* consecutive polls with NOREP latched on the port */
+    u8 ours[4];      /* the last KPAD sample on this channel was ours */
 };
 #define ST ((volatile struct st *)STATE)
 
@@ -49,19 +49,16 @@ static inline int gc_in(u32 chan, u32 *h, u32 *l)
 {
     u32 v;
 
-    if (chan > 3)
-        return 0;
+    if (chan > 3) return 0;
 #ifdef DEBUG_FEED
     /* test builds: the pad's response is written to STATE+0x40+8*chan by a debugger */
-    if (!R32(STATE + 0x40 + 8 * chan))
-        return 0;
+    if (!R32(STATE + 0x40 + 8 * chan)) return 0;
     *h = R32(STATE + 0x40 + 8 * chan);
     *l = R32(STATE + 0x44 + 8 * chan);
     return 1;
 #endif
     v = R32(SI_INH(chan));
-    if ((v & 0x80000000u) || !(v & 0x00800000u))
-        return 0;
+    if ((v & 0x80000000u) || !(v & 0x00800000u)) return 0;
     *h = v;
     *l = R32(SI_INL(chan));
     return 1;
@@ -103,13 +100,12 @@ static void poll_port(u32 n, int *probed)
         ST->norep[n] = 0;
     }
 
-    R32(SI_OUT(n)) = 0x00400300u;                          /* poll command */
+    R32(SI_OUT(n)) = 0x00400300u;                            /* poll command */
     R32(SI_SR) = (sisr & (0x0F000000u >> sh)) | 0x80000000u; /* ack this port's errors, latch OUT */
 
-    mask = is_pad(types[n]) ? (0x88u >> n) : 0;            /* ENn + VBCPYn */
+    mask = is_pad(types[n]) ? (0x88u >> n) : 0; /* ENn + VBCPYn */
     poll = R32(SI_POLL);
-    if (!(poll & 0xFF00u))
-        poll |= 0x0100u;
+    if (!(poll & 0xFF00u)) poll |= 0x0100u;
     R32(SI_POLL) = (poll & ~(0x88u >> n)) | mask;
     /* si:: rewrites SIPOLL from its own shadow on every retrace */
     R32(SI_SHADOW) = (R32(SI_SHADOW) & ~(0x88u >> n)) | mask;
@@ -123,7 +119,7 @@ void gc_poll(u32 chan)
     int probed = 0;
     s32 busy;
 
-    if (now - ST->poll_tb < 500000u)                        /* ~8 ms */
+    if (now - ST->poll_tb < 500000u) /* ~8 ms */
         return;
     ST->poll_tb = now;
 
@@ -170,22 +166,20 @@ void gc_poll(u32 chan)
  *   B/A style   jump = CL_A, inhale = CL_B
  *   Y/B style   jump = CL_B, inhale = CL_Y */
 #ifndef CL_JUMP
-#define CL_JUMP CL_A
+#define CL_JUMP   CL_A
 #define CL_INHALE CL_B
 #endif
 
-#define KP_RING     0x180      /* the first 16 samples of a channel's ring, 0x42 bytes each */
-#define KP_RING_PTR 0x5A0      /* further samples, if the game gave KPAD a bigger ring */
+#define KP_RING       0x180 /* the first 16 samples of a channel's ring, 0x42 bytes each */
+#define KP_RING_PTR   0x5A0 /* further samples, if the game gave KPAD a bigger ring */
 #define KP_RING_EXTRA 0x5A4
-#define SMP_SIZE    0x42
+#define SMP_SIZE      0x42
 
 static inline s16 stick(u32 raw)
 {
-    s32 v = ((s32)(raw & 0xFF) - 128) * 3;       /* pad ~+-100 -> game +-300 */
-    if (v > 308)
-        v = 308;
-    if (v < -308)
-        v = -308;
+    s32 v = ((s32)(raw & 0xFF) - 128) * 3; /* pad ~+-100 -> game +-300 */
+    if (v > 308) v = 308;
+    if (v < -308) v = -308;
     return (s16)v;
 }
 
@@ -193,13 +187,13 @@ static __attribute__((noinline)) u32 cc_buttons(u32 h)
 {
     u32 b = 0;
 
-    if (h & 0x01000000u) b |= CL_JUMP;       /* A: jump, float */
-    if (h & 0x02000000u) b |= CL_INHALE;     /* B: inhale, use the copy ability */
-    if (h & 0x04000000u) b |= CL_X;          /* X: shake (ability specials) */
-    if (h & 0x08000000u) b |= CL_MINUS;      /* Y: drop the copy ability */
-    if (h & 0x10000000u) b |= CL_PLUS;       /* Start: pause */
-    if (h & 0x00100000u) b |= CL_HOME;       /* Z: HOME Menu */
-    if (h & 0x00400000u) b |= CL_ZL;         /* L, R: guard */
+    if (h & 0x01000000u) b |= CL_JUMP;   /* A: jump, float */
+    if (h & 0x02000000u) b |= CL_INHALE; /* B: inhale, use the copy ability */
+    if (h & 0x04000000u) b |= CL_X;      /* X: shake (ability specials) */
+    if (h & 0x08000000u) b |= CL_MINUS;  /* Y: drop the copy ability */
+    if (h & 0x10000000u) b |= CL_PLUS;   /* Start: pause */
+    if (h & 0x00100000u) b |= CL_HOME;   /* Z: HOME Menu */
+    if (h & 0x00400000u) b |= CL_ZL;     /* L, R: guard */
     if (h & 0x00200000u) b |= CL_ZR;
     if (h & 0x00080000u) b |= CL_UP;
     if (h & 0x00040000u) b |= CL_DOWN;
@@ -211,20 +205,19 @@ static __attribute__((noinline)) u32 cc_buttons(u32 h)
 static __attribute__((noinline)) void fill_cc(u8 *s, u32 h, u32 l, u32 b)
 {
     *(u16 *)(s + 0x2A) = (u16)b;
-    *(s16 *)(s + 0x2C) = stick(h >> 8);      /* control stick x */
-    *(s16 *)(s + 0x2E) = stick(h);           /* control stick y */
-    *(s16 *)(s + 0x30) = stick(l >> 24);     /* C-stick x */
-    *(s16 *)(s + 0x32) = stick(l >> 16);     /* C-stick y */
-    s[0x28] = 2;                             /* extension: Classic Controller */
-    s[0x29] = 0;                             /* no extension error */
-    s[0x40] = 8;                             /* data format: classic + accelerometer + pointer */
+    *(s16 *)(s + 0x2C) = stick(h >> 8);  /* control stick x */
+    *(s16 *)(s + 0x2E) = stick(h);       /* control stick y */
+    *(s16 *)(s + 0x30) = stick(l >> 24); /* C-stick x */
+    *(s16 *)(s + 0x32) = stick(l >> 16); /* C-stick y */
+    s[0x28] = 2;                         /* extension: Classic Controller */
+    s[0x29] = 0;                         /* no extension error */
+    s[0x40] = 8;                         /* data format: classic + accelerometer + pointer */
 }
 
 /* ring slot `i` of channel base `k` */
 static inline u8 *slot(u8 *k, u32 i)
 {
-    if (i < 16)
-        return k + KP_RING + i * SMP_SIZE;
+    if (i < 16) return k + KP_RING + i * SMP_SIZE;
     return *(u8 **)(k + KP_RING_PTR) + (i - 16) * SMP_SIZE;
 }
 
@@ -249,23 +242,19 @@ void gc_sample(u8 *k, u32 chan)
 {
     u32 h, l, b, i, idx, cnt, n, i1;
 
-    if (!gc_in(chan, &h, &l))
-        return;
+    if (!gc_in(chan, &h, &l)) return;
 
     b = cc_buttons(h);
     n = 16 + *(u32 *)(k + KP_RING_EXTRA);
-    if (n > 200)
-        n = 16;
-    idx = k[0x17A];                  /* next slot to write; the ring wraps at n */
-    cnt = k[0x17B];                  /* samples waiting */
+    if (n > 200) n = 16;
+    idx = k[0x17A]; /* next slot to write; the ring wraps at n */
+    cnt = k[0x17B]; /* samples waiting */
     if (cnt == 0) {
         /* none queued: no Wii Remote (device type 0xFD), a bare one that has not
          * delivered a sample yet, or our own sample showing through */
         u8 dev = k[0x5C];
-        if (!(dev == 0 || dev == 0xFD || ST->ours[chan]))
-            return;
-        if (idx >= n)
-            idx = 0;
+        if (!(dev == 0 || dev == 0xFD || ST->ours[chan])) return;
+        if (idx >= n) idx = 0;
         i1 = idx + 1 >= n ? 0 : idx + 1;
         put_sample(slot(k, idx), h, l, ST->prev_btn[chan]);
         put_sample(slot(k, i1), h, l, b);
@@ -280,12 +269,10 @@ void gc_sample(u8 *k, u32 chan)
      * a real Nunchuk or Classic Controller is never touched */
     ST->ours[chan] = 0;
     ST->prev_btn[chan] = b;
-    if (cnt > n)
-        cnt = n;
+    if (cnt > n) cnt = n;
     for (i = 0; i < cnt; i++) {
         u8 *s = slot(k, (idx + n - cnt + i) % n);
-        if (s[0x28] == 0 || s[0x28] == 0xFD)
-            fill_cc(s, h, l, b);
+        if (s[0x28] == 0 || s[0x28] == 0xFD) fill_cc(s, h, l, b);
     }
     if (cnt == 1) {
         /* a lone real sample: queue a copy after it so there is a second entry */
@@ -312,15 +299,12 @@ u32 gc_probe(u32 chan, u32 *type)
     u32 t;
     s32 status;
 
-    if (!gc_in(chan, &h, &l))
-        return 0;
+    if (!gc_in(chan, &h, &l)) return 0;
     blk = *(u8 **)(WPAD_TBL + chan * 4);
     t = blk[0x905];
     status = *(s32 *)(blk + 0x900);
-    if (status != -1 && (t == 1 || t == 2))
-        return 0;
-    if (type)
-        *type = 2;
+    if (status != -1 && (t == 1 || t == 2)) return 0;
+    if (type) *type = 2;
     return 1;
 }
 #endif

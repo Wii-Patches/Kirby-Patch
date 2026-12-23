@@ -14,6 +14,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import features
 import patcher
+import preflight
 from dol import Dol
 from disc_ids import match_disc_id
 from regions import REGIONS
@@ -56,6 +57,7 @@ def run_patch(image_path, log, done, which=("cc_ba", "gc_ba"), ios=None):
     """Patch `image_path` in place.  `which` names the features (patcher.plan builds the
     list from the user's choices); `ios` (an int) optionally retargets the disc's IOS."""
     try:
+        preflight.check_type(image_path)
         wit = find_wit()
         if wit is None:
             raise RuntimeError("wit (Wiimms ISO Tool) not found: not bundled with this build and not on PATH")
@@ -66,6 +68,7 @@ def run_patch(image_path, log, done, which=("cc_ba", "gc_ba"), ios=None):
 
         with tempfile.TemporaryDirectory(prefix="kirby_patch_") as tmp:
             fst = os.path.join(tmp, "fst")
+            preflight.check_space(image_path, tmp)
             log("extracting %s..." % os.path.basename(image_path))
             r = subprocess.run(
                 [wit, "extract", image_path, "--dest", fst, "--psel", "data", "--overwrite", "-q"],
@@ -111,6 +114,7 @@ def run_patch(image_path, log, done, which=("cc_ba", "gc_ba"), ios=None):
                 dol.save(dol_path)
                 log("  patched main.dol")
 
+            preflight.check_space(image_path, tmp, fst)
             staged = os.path.join(tmp, "patched.img")
             log("rebuilding...")
             cmd = [wit, "copy", fst, "--dest", staged, fmt, "--overwrite", "-q"]
